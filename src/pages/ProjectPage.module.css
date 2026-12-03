@@ -1,6 +1,8 @@
-/* Project page.
+/* Project page, and its documents: the privacy policy (data-view="privacy", privacy page spec) and
+   the account-deletion page (data-view="deletion", account-deletion page spec).
    Resting styles are the composed page: what no-JS and reduced-motion visitors see. The arrival is
-   CSS animations under html.mih-motion; data-arrival ("entry" or "morph") sets when they start.
+   CSS animations under html.mih-motion; data-arrival ("entry" or "morph") sets when they start,
+   and "turn" turns it off once the page has turned between its views (pageTurn.ts).
    The hero carries data-art-target, where the card-to-hero art flight lands (artMorph.ts). */
 
 .page {
@@ -18,6 +20,12 @@
 
 .page[data-arrival='morph'] {
   --start: 900ms;
+}
+
+/* A document: no key art, so the grid's 56px top padding sits under the fixed bar instead. */
+.page:not([data-view='project']) {
+  --start: 100ms;
+  padding: 56px 0 160px;
 }
 
 .visuallyHidden {
@@ -107,12 +115,20 @@
   margin-top: 96px;
 }
 
-/* Back link: its clip box has 6px of room for the focus ring, so it rolls 12px further. */
+/* Back link: its clip box has 6px of room for the focus ring, so it rolls 12px further. In a turn
+   the box holds both views' links in one cell (as the lede's box holds both ledes). */
 .backBox {
+  display: grid;
   width: fit-content;
   margin: -6px;
   padding: 6px;
   overflow: clip;
+}
+
+.backBox > *,
+.ledeBox > * {
+  grid-area: 1 / 1;
+  align-self: start;
 }
 
 .back {
@@ -163,7 +179,26 @@
   margin-top: -0.108em;
 }
 
+/* The turning title: one row of slots, each holding the old letter and the new one, the new one
+   laid over the old; the slots' widths glide (pageTurn.ts). Spaces are slots too. */
+.turnLetters {
+  display: flex;
+  white-space: nowrap;
+}
+
+.slot {
+  position: relative;
+  flex: none;
+}
+
+.slot > [data-turn='in'] {
+  position: absolute;
+  top: 0.04em;
+  left: 0;
+}
+
 .ledeBox {
+  display: grid;
   margin-top: 36px;
   overflow: clip;
 }
@@ -179,6 +214,7 @@
    Rail: status, capsule buttons, spec sheet; pinned under the header
    --------------------------------------------------------------------------------------------- */
 
+/* In a turn both views' rails share the cell, as do both bodies. */
 .rail {
   display: grid;
   position: sticky;
@@ -186,6 +222,17 @@
   grid-area: rail;
   align-self: start;
   gap: 28px;
+}
+
+/* A document's rail scrolls with the page unless the screen is tall enough to hold all of it. */
+.page:not([data-view='project']) .rail {
+  position: static;
+}
+
+@media (min-width: 960px) and (min-height: 760px) {
+  .page:not([data-view='project']) .rail {
+    position: sticky;
+  }
 }
 
 .status {
@@ -275,11 +322,14 @@
   margin: 0;
 }
 
+/* A value too long to share its line (an email address in a narrow rail) wraps onto its own line
+   under the label, still on the right, instead of pushing the rail past the screen. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   padding: 14px 0;
   border-top: 1px solid var(--rule);
 }
@@ -296,9 +346,26 @@
 }
 
 .row dd {
-  margin: 0;
+  margin: 0 0 0 auto;
   font: 700 16px / 1.4 var(--font-body);
   text-align: right;
+}
+
+/* The privacy policy link, last in the project's rail and in the deletion page's (privacy page
+   spec, account-deletion page spec). */
+.privacyLink {
+  justify-self: start;
+  color: inherit;
+  font: 700 15px / 1.4 var(--font-body);
+  letter-spacing: 0.06em;
+  text-decoration: underline 2px;
+  text-transform: uppercase;
+  text-underline-offset: 6px;
+}
+
+.privacyLink:focus-visible {
+  outline: 3px solid var(--mih-ink);
+  outline-offset: 2px;
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -332,6 +399,11 @@
 
 :global(html.mih-motion) .rise {
   animation: rise 600ms var(--ease-throw) calc(var(--start) + 300ms) both;
+}
+
+/* Once the page has turned, parts that mount in a turn don't play the arrival. */
+.page[data-arrival='turn'] :is(.roll, .rise) {
+  animation: none;
 }
 
 @keyframes art-rise {
@@ -399,5 +471,9 @@
 
   .body {
     margin-top: 64px;
+  }
+
+  .page:not([data-view='project']) {
+    padding-bottom: 96px;
   }
 }

@@ -23,6 +23,9 @@ export type KeyArtFocus = (typeof KEY_ART_FOCUS)[number];
 
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** A placeholder left for a person to fill or check, e.g. `[FILL legal name]` or `[CHECK: age floor]`. */
+export const MARKER = /\[(?:FILL|CHECK)\b[^\]]*\]/;
+
 const text = z.string().trim().min(1);
 const accent = z.enum(ACCENTS);
 // Relative to the content item's folder; resolved to a URL by the loaders.
@@ -73,9 +76,32 @@ export const studioFrontmatter = z.strictObject({
   values: z.array(z.strictObject({ title: text, text, accent })).length(4),
 });
 
+// A project's privacy policy (privacy page spec). Until counsel's text is final, the effective
+// date and the contact may be markers; a policy with markers never reaches the production site.
+const wholeMarker = z.string().regex(new RegExp(`^${MARKER.source}$`), 'must be a [FILL …] marker');
+
+export const privacyFrontmatter = z.strictObject({
+  title: text.optional(),
+  lede: text,
+  effective: z.union([z.iso.date(), wholeMarker]),
+  covers: text,
+  contact: z.union([z.email(), wholeMarker]),
+});
+
+// A project's account-deletion page (account-deletion page spec), beside its privacy policy. It
+// goes live only together with the policy.
+export const deletionFrontmatter = z.strictObject({
+  title: text.optional(),
+  lede: text,
+  covers: text,
+  contact: z.union([z.email(), wholeMarker]),
+});
+
 export type ProjectFrontmatter = z.infer<typeof projectFrontmatter>;
 export type ProjectLink = z.infer<typeof projectLink>;
 export type ProjectFact = z.infer<typeof projectFact>;
 export type DevlogFrontmatter = z.infer<typeof devlogFrontmatter>;
 export type CrewFrontmatter = z.infer<typeof crewFrontmatter>;
 export type StudioFrontmatter = z.infer<typeof studioFrontmatter>;
+export type PrivacyFrontmatter = z.infer<typeof privacyFrontmatter>;
+export type DeletionFrontmatter = z.infer<typeof deletionFrontmatter>;

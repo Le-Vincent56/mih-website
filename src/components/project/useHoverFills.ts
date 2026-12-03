@@ -3,8 +3,9 @@ import { attachHoverFill } from '../projects/hoverFill';
 
 // The outlined capsule buttons' radial hover fill: every
 // [data-hover-fill] inside the root gets the fill on its [data-ink]. Mouse and pen only, and not
-// under reduced motion.
-export function useHoverFills(rootRef: RefObject<HTMLElement | null>): void {
+// under reduced motion. `key` re-attaches when the root may have mounted anew (the project rail
+// mounts in a page turn).
+export function useHoverFills(rootRef: RefObject<HTMLElement | null>, key?: unknown): void {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -17,5 +18,5 @@ export function useHoverFills(rootRef: RefObject<HTMLElement | null>): void {
       },
     );
     return () => detach.forEach((stop) => stop());
-  }, [rootRef]);
+  }, [rootRef, key]);
 }

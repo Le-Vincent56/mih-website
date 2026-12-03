@@ -21,6 +21,11 @@
   text-transform: uppercase;
 }
 
+.prose h2 {
+  /* A heading opened by its #id (the privacy page's contents) lands under the bar with room. */
+  scroll-margin-top: 96px;
+}
+
 .prose > h2:first-child {
   margin-top: 0;
 }
@@ -74,6 +79,14 @@
   margin: 64px 0;
   border: 0;
   background: var(--rule);
+}
+
+/* Placeholder marks (design-system.md): [FILL …]/[CHECK …], dev and previews only. */
+.prose mark {
+  padding: 0 0.2em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--mih-vincent-gold) 45%, var(--mih-paper));
+  color: var(--mih-ink);
 }
 
 @media (max-width: 959.98px) {

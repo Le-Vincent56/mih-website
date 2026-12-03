@@ -3,6 +3,8 @@ import {
   accentVar,
   crewFrontmatter,
   devlogFrontmatter,
+  deletionFrontmatter,
+  privacyFrontmatter,
   projectFrontmatter,
   studioFrontmatter,
   type Accent,
@@ -230,5 +232,64 @@ describe('accentVar', () => {
     for (const [accent, token] of Object.entries(expected)) {
       expect(accentVar(accent as Accent)).toBe(token);
     }
+  });
+});
+
+describe('privacyFrontmatter', () => {
+  const validPolicy = {
+    lede: 'Fast Frankie is a mobile game.',
+    effective: '2026-12-02',
+    covers: 'iOS and Android app',
+    contact: 'privacy@example.com',
+  };
+
+  it('accepts a filled policy, with or without a title', () => {
+    expect(privacyFrontmatter.safeParse(validPolicy).success).toBe(true);
+    expect(privacyFrontmatter.safeParse({ ...validPolicy, title: 'Privacy' }).success).toBe(true);
+  });
+
+  it('accepts markers as the effective date and the contact', () => {
+    const result = privacyFrontmatter.safeParse({
+      ...validPolicy,
+      effective: '[FILL date]',
+      contact: '[FILL inbox]',
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it.each([
+    ['a loose date', { effective: 'Dec 2' }],
+    ['a contact that is not an email', { contact: 'nobody' }],
+    ['an unknown key', { author: 'Counsel' }],
+    ['a missing lede', { lede: undefined }],
+  ])('rejects %s', (_, overrides) => {
+    expect(privacyFrontmatter.safeParse({ ...validPolicy, ...overrides }).success).toBe(false);
+  });
+});
+
+describe('deletionFrontmatter', () => {
+  const validPage = {
+    lede: 'How to delete a Fast Frankie account.',
+    covers: 'iOS and Android app',
+    contact: 'privacy@example.com',
+  };
+
+  it('accepts a filled page, with or without a title', () => {
+    expect(deletionFrontmatter.safeParse(validPage).success).toBe(true);
+    expect(deletionFrontmatter.safeParse({ ...validPage, title: 'Delete' }).success).toBe(true);
+  });
+
+  it('accepts a marker as the contact', () => {
+    expect(deletionFrontmatter.safeParse({ ...validPage, contact: '[FILL inbox]' }).success).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ['a contact that is not an email', { contact: 'nobody' }],
+    ['an unknown key', { effective: '2026-12-02' }],
+    ['a missing lede', { lede: undefined }],
+  ])('rejects %s', (_, overrides) => {
+    expect(deletionFrontmatter.safeParse({ ...validPage, ...overrides }).success).toBe(false);
   });
 });

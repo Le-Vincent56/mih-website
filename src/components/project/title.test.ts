@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KOULEN_ADVANCE, koulenEm, titleWords } from './title';
+import { KOULEN_ADVANCE, koulenAdvance, koulenEm, titleWords } from './title';
 
 describe('koulenEm', () => {
   it("sums Koulen's advance widths plus 0.2em between words", () => {
@@ -30,5 +30,14 @@ describe('titleWords', () => {
       { letters: ['L', 'u', 'c', 'k'], start: 4 },
       { letters: ['V', 'a', 'l', 'l', 'e', 'y'], start: 8 },
     ]);
+  });
+});
+
+describe('koulenAdvance', () => {
+  it("is a character's advance in em, a space being the 0.2em word gap", () => {
+    expect(koulenAdvance('F')).toBe(0.4209);
+    expect(koulenAdvance('f')).toBe(0.4209);
+    expect(koulenAdvance(' ')).toBe(0.2);
+    expect(koulenAdvance('É')).toBe(0.46);
   });
 });

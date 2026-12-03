@@ -82,6 +82,10 @@ function baseSources(overrides: Partial<ContentSources>): ContentSources {
     },
     keyArtSrcsets: {},
     ogImages: {},
+    privacy: {},
+    privacySource: {},
+    deletion: {},
+    deletionSource: {},
     ...overrides,
   };
 }
@@ -453,6 +457,8 @@ describe('staticPaths', () => {
     expect(staticPaths(content)).toEqual({
       projects: ['/projects/fast-frankie'],
       devlog: ['/devlog/a', '/devlog/b'],
+      privacy: [],
+      deletion: [],
     });
   });
 });
@@ -564,5 +570,227 @@ describe('imageLookup', () => {
   it('returns undefined for a missing file or an absolute path', () => {
     expect(lookup('projects/a', './missing.png')).toBeUndefined();
     expect(lookup('projects/a', '/projects/a/shot.png')).toBeUndefined();
+  });
+});
+
+describe('privacy policies', () => {
+  const policy = (overrides: Record<string, unknown> = {}) =>
+    mdx({
+      lede: 'Fast Frankie is a mobile game.',
+      effective: '2026-12-02',
+      covers: 'iOS and Android app',
+      contact: 'privacy@example.com',
+      ...overrides,
+    });
+  const readyBody = '---\nlede: x\n---\n\n## What we collect\n\nText.\n\n## Contact\n\nUs.\n';
+  const file = './projects/fast-frankie/privacy.mdx';
+  const withPolicy = (body = readyBody, module = policy(), slug = 'fast-frankie') => ({
+    privacy: { [`./projects/${slug}/privacy.mdx`]: module },
+    privacySource: { [`./projects/${slug}/privacy.mdx`]: body },
+  });
+
+  it('attaches a ready policy to its project, in either setting', () => {
+    for (const includeUnreadyPolicies of [true, false]) {
+      const content = loadContent(sources(withPolicy()), { ...all, includeUnreadyPolicies });
+      const privacy = content.projects[0].privacy!;
+      expect(privacy).toMatchObject({
+        title: 'Privacy Policy',
+        lede: 'Fast Frankie is a mobile game.',
+        effective: '2026-12-02',
+        covers: 'iOS and Android app',
+        contact: 'privacy@example.com',
+        ready: true,
+        sections: [
+          { id: 'what-we-collect', text: 'What we collect' },
+          { id: 'contact-section', text: 'Contact' },
+        ],
+      });
+      expect(privacy.Content).toBe(Body);
+    }
+  });
+
+  it('keeps a title from the frontmatter', () => {
+    const content = loadContent(sources(withPolicy(readyBody, policy({ title: 'Privacy' }))), all);
+    expect(content.projects[0].privacy!.title).toBe('Privacy');
+  });
+
+  it('shows a policy with markers only when unready policies are included', () => {
+    const body = readyBody.replace('Text.', 'Made by [FILL legal name].');
+    const shown = loadContent(sources(withPolicy(body)), { ...all, includeUnreadyPolicies: true });
+    expect(shown.projects[0].privacy!.ready).toBe(false);
+
+    const hidden = loadContent(sources(withPolicy(body)), all);
+    expect(hidden.projects[0].privacy).toBeUndefined();
+  });
+
+  it('reports a policy with no project', () => {
+    const issues = issuesOf(() =>
+      loadContent(sources(withPolicy(readyBody, policy(), 'ghost')), all),
+    );
+    expect(issues).toEqual([expect.stringMatching(/^projects\/ghost\/privacy\.mdx: .*no project/)]);
+  });
+
+  it('reports duplicate section headings', () => {
+    const body = readyBody.replace('## What we collect', '## Contact');
+    const issues = issuesOf(() => loadContent(sources(withPolicy(body)), all));
+    expect(issues).toEqual([`${file.slice(2)}: duplicate section heading "Contact"`]);
+  });
+
+  it('reports a policy with no sections', () => {
+    const issues = issuesOf(() =>
+      loadContent(sources(withPolicy('---\nlede: x\n---\n\nJust text.\n')), all),
+    );
+    expect(issues).toEqual([`${file.slice(2)}: has no ## sections`]);
+  });
+
+  it('reports invalid policy frontmatter with the file and field', () => {
+    const issues = issuesOf(() =>
+      loadContent(sources(withPolicy(readyBody, policy({ contact: 'nobody' }))), all),
+    );
+    expect(issues).toEqual([
+      expect.stringMatching(/^projects\/fast-frankie\/privacy\.mdx: contact: /),
+    ]);
+  });
+
+  it("leaves out a draft project's policy with the project", () => {
+    const content = loadContent(
+      sources({
+        ...withPolicy(),
+        projects: { './projects/fast-frankie/index.mdx': project({ draft: true }) },
+      }),
+      { ...published, includeUnreadyPolicies: true },
+    );
+    expect(content.projects).toEqual([]);
+    expect(staticPaths(content).privacy).toEqual([]);
+  });
+
+  it('lists a privacy path only for projects with a policy', () => {
+    const content = loadContent(
+      sources({
+        ...withPolicy(),
+        projects: {
+          './projects/fast-frankie/index.mdx': project(),
+          './projects/good-luck-valley/index.mdx': project({ title: 'Good Luck Valley', order: 2 }),
+        },
+        images: {
+          './projects/fast-frankie/keyart.png': '/assets/keyart.hash.png',
+          './projects/good-luck-valley/keyart.png': '/assets/glv.hash.png',
+          './crew/brody/photo.jpg': '/assets/photo.hash.jpg',
+          './crew/brody/silhouette.png': '/assets/silhouette.hash.png',
+        },
+      }),
+      all,
+    );
+    expect(staticPaths(content).privacy).toEqual(['/projects/fast-frankie/privacy']);
+  });
+});
+
+describe('account-deletion pages', () => {
+  const policyBody = '---\nlede: x\n---\n\n## What we collect\n\nText.\n';
+  const policyFiles = (body = policyBody, slug = 'fast-frankie') => ({
+    privacy: {
+      [`./projects/${slug}/privacy.mdx`]: mdx({
+        lede: 'Fast Frankie is a mobile game.',
+        effective: '2026-12-02',
+        covers: 'iOS and Android app',
+        contact: 'privacy@example.com',
+      }),
+    },
+    privacySource: { [`./projects/${slug}/privacy.mdx`]: body },
+  });
+  const page = (overrides: Record<string, unknown> = {}) =>
+    mdx({
+      lede: 'How to delete a Fast Frankie account.',
+      covers: 'iOS and Android app',
+      contact: 'privacy@example.com',
+      ...overrides,
+    });
+  const pageBody = '---\nlede: x\n---\n\n**In the game:** tap Delete account.\n';
+  const withDeletion = (body = pageBody, module = page(), slug = 'fast-frankie') => ({
+    deletion: { [`./projects/${slug}/delete-account.mdx`]: module },
+    deletionSource: { [`./projects/${slug}/delete-account.mdx`]: body },
+  });
+  const unready = (body: string) => body.replace('Text.', 'Made by [FILL legal name].');
+
+  it('attaches a ready page to its project, beside a ready policy, in either setting', () => {
+    for (const includeUnreadyPolicies of [true, false]) {
+      const content = loadContent(sources({ ...policyFiles(), ...withDeletion() }), {
+        ...all,
+        includeUnreadyPolicies,
+      });
+      const deletion = content.projects[0].deletion!;
+      expect(deletion).toMatchObject({
+        title: 'Delete Account',
+        lede: 'How to delete a Fast Frankie account.',
+        covers: 'iOS and Android app',
+        contact: 'privacy@example.com',
+        ready: true,
+      });
+      expect(deletion.Content).toBe(Body);
+      expect(content.projects[0].privacy).toBeDefined();
+    }
+  });
+
+  it('keeps a title from the frontmatter', () => {
+    const content = loadContent(
+      sources({ ...policyFiles(), ...withDeletion(pageBody, page({ title: 'Delete' })) }),
+      all,
+    );
+    expect(content.projects[0].deletion!.title).toBe('Delete');
+  });
+
+  it('reports a page with no project', () => {
+    const issues = issuesOf(() =>
+      loadContent(sources({ ...policyFiles(), ...withDeletion(pageBody, page(), 'ghost') }), all),
+    );
+    expect(issues).toEqual([
+      'projects/ghost/delete-account.mdx: has no project: its folder needs an index.mdx',
+    ]);
+  });
+
+  it('reports a page with no policy beside it', () => {
+    const issues = issuesOf(() => loadContent(sources(withDeletion()), all));
+    expect(issues).toEqual([
+      'projects/fast-frankie/delete-account.mdx: needs a privacy.mdx beside it',
+    ]);
+  });
+
+  it('reports invalid frontmatter with the file and field', () => {
+    const issues = issuesOf(() =>
+      loadContent(
+        sources({ ...policyFiles(), ...withDeletion(pageBody, page({ contact: 'nobody' })) }),
+        all,
+      ),
+    );
+    expect(issues).toEqual([
+      expect.stringMatching(/^projects\/fast-frankie\/delete-account\.mdx: contact: /),
+    ]);
+  });
+
+  it.each([
+    ['the policy is unready', unready(policyBody), pageBody],
+    ['the page is unready', policyBody, pageBody.replace('Delete account', '[FILL button]')],
+  ])('shows both or neither: when %s', (_, policy, body) => {
+    const files = sources({ ...policyFiles(policy), ...withDeletion(body) });
+    const hidden = loadContent(files, all);
+    expect(hidden.projects[0].privacy).toBeUndefined();
+    expect(hidden.projects[0].deletion).toBeUndefined();
+    expect(staticPaths(hidden)).toMatchObject({ privacy: [], deletion: [] });
+
+    const shown = loadContent(files, { ...all, includeUnreadyPolicies: true });
+    expect(shown.projects[0].privacy).toBeDefined();
+    expect(shown.projects[0].deletion).toBeDefined();
+  });
+
+  it('leaves a policy without a deletion page to its own readiness', () => {
+    const content = loadContent(sources(policyFiles()), all);
+    expect(content.projects[0].privacy!.ready).toBe(true);
+    expect(content.projects[0].deletion).toBeUndefined();
+  });
+
+  it('lists a deletion path only for projects with a page', () => {
+    const content = loadContent(sources({ ...policyFiles(), ...withDeletion() }), all);
+    expect(staticPaths(content).deletion).toEqual(['/projects/fast-frankie/delete-account']);
+    expect(staticPaths(loadContent(sources(policyFiles()), all)).deletion).toEqual([]);
   });
 });

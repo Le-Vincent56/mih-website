@@ -67,11 +67,17 @@ const UNKNOWN = 0.46;
 /** The gap between words, as in the homepage titles. */
 const WORD_GAP = 0.2;
 
+/** One character's advance in em, upper-cased as it renders; a space is the word gap. */
+export function koulenAdvance(ch: string): number {
+  if (ch === ' ') return WORD_GAP;
+  return KOULEN_ADVANCE[ch.toUpperCase()] ?? UNKNOWN;
+}
+
 /** A title's rendered width in em: its letters' advances plus 0.2em per word gap. */
 export function koulenEm(title: string): number {
   const words = title.trim().toUpperCase().split(/\s+/).filter(Boolean);
   const letters = words.reduce(
-    (sum, word) => sum + [...word].reduce((w, ch) => w + (KOULEN_ADVANCE[ch] ?? UNKNOWN), 0),
+    (sum, word) => sum + [...word].reduce((w, ch) => w + koulenAdvance(ch), 0),
     0,
   );
   return Number((letters + WORD_GAP * Math.max(0, words.length - 1)).toFixed(4));

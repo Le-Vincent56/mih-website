@@ -62,4 +62,17 @@ describe('useHoverFills', () => {
     renderHook(() => useHoverFills({ current: root() }));
     expect(fill.attach).not.toHaveBeenCalled();
   });
+
+  test('attaches again when its key changes (the root mounted anew)', () => {
+    const ref: { current: HTMLElement | null } = { current: null };
+    const { rerender } = renderHook(({ key }) => useHoverFills(ref, key), {
+      initialProps: { key: false },
+    });
+    expect(fill.attach).not.toHaveBeenCalled();
+    ref.current = root();
+    rerender({ key: true });
+    expect(fill.attach).toHaveBeenCalledTimes(2);
+    rerender({ key: false });
+    expect(fill.detach).toHaveBeenCalledTimes(2);
+  });
 });

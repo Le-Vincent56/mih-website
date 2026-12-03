@@ -1,9 +1,12 @@
 import type { MDXContent } from 'mdx/types';
 import type { z } from 'zod';
+import { isReady, policySections, type PolicySection } from './policy';
 import {
   SLUG_PATTERN,
   crewFrontmatter,
+  deletionFrontmatter,
   devlogFrontmatter,
+  privacyFrontmatter,
   projectFrontmatter,
   studioFrontmatter,
   type Accent,
@@ -30,10 +33,56 @@ export interface ContentSources {
   keyArtSrcsets: Record<string, string>;
   /** Project images as a 1200×630 JPEG crop for Open Graph. */
   ogImages: Record<string, string>;
+  /** Privacy policies, `./projects/<slug>/privacy.mdx`, compiled. */
+  privacy: Record<string, MdxModule>;
+  /** The same files' source text, for the marker check and the contents list. */
+  privacySource: Record<string, string>;
+  /** Account-deletion pages, `./projects/<slug>/delete-account.mdx`, compiled. */
+  deletion: Record<string, MdxModule>;
+  /** The same files' source text, for the marker check. */
+  deletionSource: Record<string, string>;
 }
 
 export interface LoadOptions {
   includeDrafts: boolean;
+  /**
+   * Load privacy policies and account-deletion pages that still have [FILL]/[CHECK] markers (dev
+   * and deploy previews).
+   */
+  includeUnreadyPolicies?: boolean;
+}
+
+/** A project's privacy policy, shown at `/projects/<slug>/privacy`. */
+export interface PrivacyPolicy {
+  title: string;
+  /** The opening paragraph; also the meta description. */
+  lede: string;
+  /** An ISO date, or a marker while unfilled. */
+  effective: string;
+  covers: string;
+  /** An email address, or a marker while unfilled. */
+  contact: string;
+  /** The `##` headings, for the contents list. */
+  sections: PolicySection[];
+  /** False while the source still has markers (only loaded in dev and on previews). */
+  ready: boolean;
+  Content: MDXContent;
+}
+
+/**
+ * A project's account-deletion page, shown at `/projects/<slug>/delete-account`. It is loaded only
+ * together with the project's policy: both or neither.
+ */
+export interface DeletionPage {
+  title: string;
+  /** The opening line; also the meta description. */
+  lede: string;
+  covers: string;
+  /** An email address, or a marker while unfilled. */
+  contact: string;
+  /** False while its own source still has markers. */
+  ready: boolean;
+  Content: MDXContent;
 }
 
 export interface Project {
@@ -59,6 +108,10 @@ export interface Project {
   /** The rail's spec sheet rows (empty when the project has none). */
   facts: ProjectFact[];
   Content: MDXContent;
+  /** The project's privacy policy, if it has a loaded one. */
+  privacy?: PrivacyPolicy;
+  /** The project's account-deletion page, if it has a loaded one (always with `privacy`). */
+  deletion?: DeletionPage;
 }
 
 export interface DevlogPost {
@@ -251,6 +304,64 @@ export function loadContent(sources: ContentSources, options: LoadOptions): Cont
   // Folders that exist but failed validation already have their own issue; don't repeat it.
   const projectFolders = new Set(Object.keys(sources.projects).map(slugOf));
 
+  // Privacy policies live beside their project's index.mdx and travel with it (drafts included).
+  const policies = new Map<string, PrivacyPolicy>();
+  for (const { file, slug, data, Body } of parseAll(sources.privacy, privacyFrontmatter, report)) {
+    if (!projectFolders.has(slug)) {
+      report.add(file, 'has no project: its folder needs an index.mdx');
+      continue;
+    }
+    const source = sources.privacySource[file] ?? '';
+    const sections = policySections(source);
+    if (sections.length === 0) report.add(file, 'has no ## sections');
+    const ids = new Set<string>();
+    for (const section of sections) {
+      if (ids.has(section.id)) report.add(file, `duplicate section heading "${section.text}"`);
+      ids.add(section.id);
+    }
+    policies.set(slug, {
+      ...data,
+      title: data.title ?? 'Privacy Policy',
+      sections,
+      ready: isReady(source),
+      Content: Body,
+    });
+  }
+
+  // Account-deletion pages live beside the policy they link to, and go live only with it.
+  const policyFolders = new Set(Object.keys(sources.privacy).map(slugOf));
+  const deletions = new Map<string, DeletionPage>();
+  for (const { file, slug, data, Body } of parseAll(
+    sources.deletion,
+    deletionFrontmatter,
+    report,
+  )) {
+    if (!projectFolders.has(slug)) {
+      report.add(file, 'has no project: its folder needs an index.mdx');
+      continue;
+    }
+    if (!policyFolders.has(slug)) {
+      report.add(file, 'needs a privacy.mdx beside it');
+      continue;
+    }
+    deletions.set(slug, {
+      ...data,
+      title: data.title ?? 'Delete Account',
+      ready: isReady(sources.deletionSource[file] ?? ''),
+      Content: Body,
+    });
+  }
+
+  // Unfilled pages show only where unready ones are included; a project's policy and deletion page
+  // count as one: both or neither.
+  for (const [slug, policy] of policies) {
+    const deletion = deletions.get(slug);
+    const ready = policy.ready && (deletion?.ready ?? true);
+    if (ready || options.includeUnreadyPolicies) continue;
+    policies.delete(slug);
+    deletions.delete(slug);
+  }
+
   const devlog: DevlogPost[] = parseAll(sources.devlog, devlogFrontmatter, report).map(
     ({ file, slug, data, Body }) => {
       const draft = data.draft ?? false;
@@ -292,7 +403,14 @@ export function loadContent(sources: ContentSources, options: LoadOptions): Cont
   const visible = <T extends { draft: boolean }>(item: T) => options.includeDrafts || !item.draft;
 
   return {
-    projects: projects.filter(visible).sort(byOrderThen((p) => p.title)),
+    projects: projects
+      .filter(visible)
+      .map((p) => ({
+        ...p,
+        ...(policies.has(p.slug) && { privacy: policies.get(p.slug) }),
+        ...(deletions.has(p.slug) && { deletion: deletions.get(p.slug) }),
+      }))
+      .sort(byOrderThen((p) => p.title)),
     devlog: devlog
       .filter(visible)
       .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug)),
@@ -317,9 +435,18 @@ export function postsForProject(posts: DevlogPost[], projectSlug: string): Devlo
 }
 
 /** Prerender paths for the dynamic routes. */
-export function staticPaths(content: Content): { projects: string[]; devlog: string[] } {
+export function staticPaths(content: Content): {
+  projects: string[];
+  devlog: string[];
+  privacy: string[];
+  deletion: string[];
+} {
   return {
     projects: content.projects.map((p) => `/projects/${p.slug}`),
     devlog: content.devlog.map((p) => `/devlog/${p.slug}`),
+    privacy: content.projects.filter((p) => p.privacy).map((p) => `/projects/${p.slug}/privacy`),
+    deletion: content.projects
+      .filter((p) => p.deletion)
+      .map((p) => `/projects/${p.slug}/delete-account`),
   };
 }

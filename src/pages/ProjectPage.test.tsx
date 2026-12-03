@@ -88,6 +88,20 @@ describe('ProjectPage', () => {
     expect(values).toEqual(valley.facts.map((f) => f.value));
   });
 
+  test("ends the rail with a link to the project's privacy policy, when it has one", () => {
+    renderAt('/projects/fast-frankie');
+    const rail = screen.getByRole('complementary', { name: 'About Fast Frankie' });
+    const link = within(rail).getByRole('link', { name: /Privacy policy/ });
+    expect(link.getAttribute('href')).toBe('/projects/fast-frankie/privacy');
+    expect(rail.lastElementChild).toBe(link);
+  });
+
+  test('has no privacy link for a project without a policy', () => {
+    renderAt('/projects/good-luck-valley');
+    const rail = screen.getByRole('complementary', { name: 'About Good Luck Valley' });
+    expect(within(rail).queryByRole('link', { name: /Privacy policy/ })).toBeNull();
+  });
+
   test('gives outlined buttons the hover fill and leaves the primary filled', () => {
     renderAt('/projects/good-luck-valley');
     const rail = screen.getByRole('complementary');

@@ -1,0 +1,125 @@
+/* The policy's own pieces (privacy page spec): the contact link, the contents rail, and the
+   placeholder marks in the lede and spec sheet (the body's are in Prose.module.css). The page's
+   layout is ProjectPage.module.css, under data-view="privacy". */
+
+.contact {
+  color: inherit;
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+
+.contact:focus-visible {
+  outline: 3px solid var(--mih-ink);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Contents rail (design-system.md): numbered sections, the current one marked with the accent
+   dot, which glides down the list as the reader moves on (useContentsDot in contents.ts)
+   --------------------------------------------------------------------------------------------- */
+
+.contents {
+  position: relative;
+}
+
+.contentsHeading {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font: 700 13px / 1.4 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.contentsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contentsList li {
+  border-top: 1px solid var(--rule);
+}
+
+.contentsList li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.contentsLink {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  /* Room for the dot at the row's right end. */
+  padding: 11px 24px 11px 0;
+  color: inherit;
+  font: 700 16px / 1.4 var(--font-body);
+  text-decoration: none;
+}
+
+.contentsLink:focus-visible {
+  outline: 3px solid var(--mih-ink);
+  outline-offset: 2px;
+}
+
+.number {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The current section's dot: centered on --dot-y (the current link's middle), hidden until a
+   section is current (without JS, never). */
+.dot {
+  position: absolute;
+  top: -5px;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateY(var(--dot-y, 0px));
+  visibility: hidden;
+}
+
+.contents[data-dot] .dot {
+  visibility: visible;
+}
+
+/* Fallback: a still dot at the current row's end, for as long as the gliding dot isn't placed
+   (a contents rail without useContentsDot). Once it is, the gliding dot takes over. */
+.contentsLink[aria-current]::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.contents[data-dot] .contentsLink::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html.mih-motion) .contents[data-dot-glide] .dot {
+    transition: transform 500ms var(--ease-throw);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .contentsLink:hover .label {
+    text-decoration: underline 2px;
+    text-underline-offset: 4px;
+  }
+}
+
+/* Placeholder marks (design-system.md). */
+.mark {
+  padding: 0 0.2em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--mih-vincent-gold) 45%, var(--mih-paper));
+  color: var(--mih-ink);
+}
